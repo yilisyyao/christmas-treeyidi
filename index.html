@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>圣诞树 - yidi wish u merry christmas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050f0a; /* 极深墨绿黑色背景 */
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+        canvas {
+            display: block;
+            vertical-align: bottom;
+        }
+        .ui-layer {
+            position: absolute;
+            bottom: 40px; /* 稍微调高一点，防止被全面屏手势条挡住 */
+            left: 0;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+        /* 祝福语样式 */
+        .wish-text {
+            color: #ffb7c5; /* 樱花粉色 */
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-size: 1.1rem;
+            text-shadow: 0 0 10px rgba(255, 105, 180, 0.5); /* 粉色发光 */
+            opacity: 0.9;
+        }
+
+        /* 音乐按钮样式 */
+        .music-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 20;
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #a8e6a8;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: monospace;
+        }
+        .music-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+        .music-icon {
+            display: none;
+            animation: spin 3s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 音乐控制按钮 -->
+    <button id="musicToggle" class="music-btn">
+        <span id="musicIcon">⏳</span> 
+        <span id="musicText">Loading...</span>
+    </button>
+
+    <!-- 背景音乐 - 多源备份 -->
+    <!-- 添加 crossorigin 属性以避免某些跨域问题 -->
+    <audio id="bgm" loop preload="auto" crossorigin="anonymous">
+        <!-- 1. Wikimedia MP3 (优先) -->
+        <source src="https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e6/We_Wish_You_a_Merry_Christmas.ogg/We_Wish_You_a_Merry_Christmas.ogg.mp3" type="audio/mpeg">
+        <!-- 2. Internet Archive MP3 (备用) -->
+        <source src="https://ia800501.us.archive.org/22/items/WeWishYouAMerryChristmas_567/We%20Wish%20You%20a%20Merry%20Christmas.mp3" type="audio/mpeg">
+        <!-- 3. Wikimedia OGG (备用) -->
+        <source src="https://upload.wikimedia.org/wikipedia/commons/e/e6/We_Wish_You_a_Merry_Christmas.ogg" type="audio/ogg">
+    </audio>
+
+    <div class="ui-layer">
+        <p class="wish-text">
+            yidi wish u merry christmas
+        </p>
+    </div>
+
+    <canvas id="treeCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('treeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- 音乐控制逻辑优化 ---
+        const musicBtn = document.getElementById('musicToggle');
+        const bgm = document.getElementById('bgm');
+        const musicIcon = document.getElementById('musicIcon');
+        const musicText = document.getElementById('musicText');
+        let isPlaying = false;
+        let isLoaded = false;
+
+        // 监听音频加载状态
+        bgm.addEventListener('canplaythrough', () => {
+            if (!isPlaying) {
+                isLoaded = true;
+                musicText.textContent = "Play Music";
+                musicIcon.textContent = "🎵";
+                musicIcon.style.display = "inline-block";
+                // 停止转动直到播放
+                musicIcon.style.animation = "none";
+            }
+        }, { once: true }); // 只触发一次，避免重复
+
+        // 监听加载错误
+        bgm.addEventListener('error', (e) => {
+            console.error("Music load error:", e);
+            musicText.textContent = "Music Error";
+            musicIcon.textContent = "⚠️";
+            musicIcon.style.display = "inline-block";
+        });
+
+        // 播放切换
+        function toggleMusic() {
+            if (isPlaying) {
+                bgm.pause();
+                musicText.textContent = "Play Music";
+                musicIcon.style.animation = "none";
+                isPlaying = false;
+            } else {
+                musicText.textContent = "Loading..."; // 如果还没完全加载完
+                const playPromise = bgm.play();
+                
+                if (playPromise !== undefined) {
+                    playPromise.then(_ => {
+                        musicText.textContent = "Playing...";
+                        musicIcon.style.display = "inline-block";
+                        musicIcon.style.animation = "spin 3s linear infinite";
+                        isPlaying = true;
+                        isLoaded = true;
+                    })
+                    .catch(error => {
+                        console.error("Playback failed:", error);
+                        // 很多时候是因为没有用户交互，所以只要用户点了按钮，通常就能播
+                        // 如果还是失败，可能是网络问题
+                        musicText.textContent = "Tap to Play"; 
+                    });
+                }
+            }
+        }
+
+        musicBtn.addEventListener('click', (e) => { 
+            e.stopPropagation(); 
+            toggleMusic(); 
+        });
+
+        // 全局点击尝试播放 (兼容手机)
+        document.body.addEventListener('click', () => { 
+            if(!isPlaying) toggleMusic(); 
+        }, { once: true });
+
+
+        // --- 画布逻辑 (保持不变) ---
+        let width, height;
+        let particles = []; // 树的粒子
+        let pinkParticles = []; // 粉色漂浮粒子
+        
+        const treeColors = ['#0f3d0f', '#1e591e', '#2d7a3d', '#4ca64c', '#8fbc8f', '#a8e6a8', '#c2f0c2'];
+
+        function resize() {
+            const dpr = window.devicePixelRatio || 1;
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.width = width + "px";
+            canvas.style.height = height + "px";
+            ctx.scale(dpr, dpr);
+        }
+        window.addEventListener('resize', () => { resize(); init(); });
+        resize();
+
+        const perspective = 800; 
+
+        // 树粒子类
+        class Particle {
+            constructor() { this.init(); }
+            init() {
+                const layers = 5;
+                const layerIndex = Math.floor(Math.pow(Math.random(), 0.8) * layers);
+                const treeHeight = Math.min(width, height) * 0.7;
+                const layerHeight = treeHeight / layers;
+                const startY = -treeHeight / 2 + layerIndex * layerHeight * 0.9;
+                const layerProgress = Math.random();
+                
+                this.y = startY + layerProgress * layerHeight;
+                const normalizedY = (this.y + treeHeight/2) / treeHeight;
+                const maxRadius = (normalizedY * 200 + layerIndex * 15) * (Math.min(width, height) / 800);
+                const angle = Math.random() * Math.PI * 2;
+                
+                let r = maxRadius * Math.pow(Math.random(), 0.3);
+                if (Math.random() > 0.8) r = maxRadius;
+
+                this.x = Math.cos(angle) * r;
+                this.z = Math.sin(angle) * r; 
+
+                this.baseX = this.x;
+                this.baseY = this.y;
+                this.baseZ = this.z;
+
+                this.sizeBase = Math.random() * 2.5 + 0.5;
+                this.color = treeColors[Math.floor(Math.random() * treeColors.length)];
+                this.alpha = Math.random() * 0.6 + 0.4;
+                this.offset = Math.random() * 100;
+
+                if (layerIndex === 0 && Math.random() > 0.9) {
+                    this.color = '#ffeb3b'; this.sizeBase += 1;
+                }
+            }
+
+            draw(ctx, time, wind) {
+                const heightFactor = Math.max(0, (350 - this.baseY) / 700);
+                const sway = Math.sin(time * 1.5 + this.baseY * 0.01 + this.offset) * wind * Math.pow(heightFactor, 2.5);
+                const rotateSpeed = time * 0.2;
+                
+                let rx = this.baseX * Math.cos(rotateSpeed) - this.baseZ * Math.sin(rotateSpeed);
+                let rz = this.baseX * Math.sin(rotateSpeed) + this.baseZ * Math.cos(rotateSpeed);
+                rx += sway;
+
+                const scale = perspective / (perspective + rz + 400); 
+                const screenX = width / 2 + rx * scale;
+                const screenY = height / 2 + this.baseY * scale;
+
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, this.sizeBase * scale, 0, Math.PI * 2);
+                const depthAlpha = this.alpha * (scale * 0.8);
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = Math.max(0, Math.min(1, depthAlpha));
+                ctx.fill();
+            }
+        }
+
+        // 新增：粉色漂浮粒子类
+        class PinkParticle {
+            constructor() { this.reset(); }
+            
+            reset() {
+                // 在树的底部范围随机生成
+                this.x = (Math.random() - 0.5) * 300; 
+                this.y = 300; // 3D坐标系中的底部
+                this.z = (Math.random() - 0.5) * 300;
+                
+                // 向上漂浮
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = -(Math.random() * 1.5 + 0.5); 
+                this.vz = (Math.random() - 0.5) * 0.5;
+                
+                this.life = 1.0;
+                this.decay = Math.random() * 0.008 + 0.003;
+                // 随机粉色系
+                this.colorHue = 320 + Math.random() * 30; // 320-350 (Pink/Rose)
+            }
+
+            draw(ctx, time) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.z += this.vz;
+                this.life -= this.decay;
+
+                if (this.life <= 0) this.reset();
+
+                // 同样应用旋转，让它和树融合在一起
+                const rotateSpeed = time * 0.2;
+                let rx = this.x * Math.cos(rotateSpeed) - this.z * Math.sin(rotateSpeed);
+                let rz = this.x * Math.sin(rotateSpeed) + this.z * Math.cos(rotateSpeed);
+
+                const scale = perspective / (perspective + rz + 400);
+                const screenX = width / 2 + rx * scale;
+                const screenY = height / 2 + this.y * scale;
+
+                // 绘制柔和的光点
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 3 * scale, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${this.colorHue}, 90%, 75%, ${this.life * 0.8})`;
+                ctx.globalAlpha = 1; // 这里的透明度由hsla控制了
+                ctx.fill();
+            }
+        }
+
+        function init() {
+            particles = [];
+            pinkParticles = [];
+            
+            // 树粒子
+            for (let i = 0; i < 4000; i++) particles.push(new Particle());
+            
+            // 粉色氛围粒子 (数量适中，不要抢了树的风头)
+            for (let i = 0; i < 150; i++) pinkParticles.push(new PinkParticle());
+        }
+
+        init();
+
+        let time = 0;
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.globalCompositeOperation = "lighter";
+            time += 0.01;
+            const wind = 40 + Math.sin(time * 0.5) * 30;
+
+            // 画树
+            particles.forEach(p => p.draw(ctx, time, wind));
+            
+            // 画粉色粒子 (在树之后画，或者穿插画，lighter模式下无所谓顺序)
+            pinkParticles.forEach(p => p.draw(ctx, time));
+
+            ctx.globalCompositeOperation = "source-over";
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+        
+        canvas.addEventListener('click', (e) => {
+            if (e.target.closest('.music-btn')) return;
+            init();
+        });
+
+    </script>
+</body>
+</html>
